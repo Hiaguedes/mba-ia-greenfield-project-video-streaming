@@ -13,6 +13,20 @@ services:
       mailpit:
         condition: service_started
 
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    volumes:
+      - .:/home/node/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+
   db:
     image: postgres:17
     ports:
@@ -32,5 +46,40 @@ services:
     ports:
       - "1025:1025"
       - "8025:8025"
+
+  minio:
+    # Pinned by digest: Chainguard's free tier only publishes `latest`, which can change under us.
+    image: chainguard/minio:latest@sha256:37919418497f2f8ac6ef5c18760fcd01d1c8f2d17d36723fae0cb2fae67d8093
+    command: ["server", "/data", "--console-address", ":9001"]
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      - MINIO_ROOT_USER=streamtube
+      - MINIO_ROOT_PASSWORD=streamtube-secret
+    volumes:
+      - minio-data:/data
+
+  minio-init:
+    image: chainguard/minio-client:latest@sha256:fb4aa7b83201397efcee6753428b18c680b8853ee5d9f2e6eb658bc2a1a113c4
+    depends_on:
+      - minio
+    environment:
+      - MC_HOST_local=http://streamtube:streamtube-secret@minio:9000
+    command: ["mb", "--ignore-existing", "local/streamtube-videos"]
+    restart: on-failure:10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  minio-data:
 
 
