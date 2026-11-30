@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { appendRandomSuffix, sanitizeNickname } from './nickname.util';
 import { Channel } from './entities/channel.entity';
+import { ChannelNotFoundException } from './exceptions/channel.exceptions';
 
 const PG_UNIQUE_VIOLATION = '23505';
 const NICKNAME_COLUMN = 'nickname';
@@ -9,7 +10,7 @@ const MAX_RETRIES = 5;
 
 function isPgUniqueViolationOnColumn(err: unknown, column: string): boolean {
   if (!(err instanceof QueryFailedError)) return false;
-  const e = err as any;
+  const e = err as QueryFailedError & { code?: unknown; detail?: unknown };
   return (
     e.code === PG_UNIQUE_VIOLATION &&
     typeof e.detail === 'string' &&
@@ -58,5 +59,16 @@ export class ChannelsService {
         'Nickname conflict could not be resolved after max retries',
       );
     });
+  }
+
+  /** Returns the channel owned by the user; every registered user has one. */
+  async getByUserId(userId: string): Promise<Channel> {
+    const channel = await this.dataSource.getRepository(Channel).findOne({
+      where: { user_id: userId },
+    });
+    if (!channel) {
+      throw new ChannelNotFoundException(userId);
+    }
+    return channel;
   }
 }

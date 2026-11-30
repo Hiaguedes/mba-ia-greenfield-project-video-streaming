@@ -6,9 +6,20 @@ const requiredEnv = {
   DB_NAME: 'db',
   JWT_SECRET: 'secret',
   JWT_REFRESH_SECRET: 'refresh-secret',
+  STORAGE_ENDPOINT: 'http://minio:9000',
+  STORAGE_PUBLIC_ENDPOINT: 'http://localhost:9000',
+  STORAGE_ACCESS_KEY: 'key',
+  STORAGE_SECRET_KEY: 'secret',
+  STORAGE_BUCKET: 'bucket',
+  REDIS_HOST: 'redis',
 };
 
-const validate = (env: Record<string, string>) =>
+interface EnvValidationResult {
+  value: Record<string, unknown>;
+  error?: Error;
+}
+
+const validate = (env: Record<string, string>): EnvValidationResult =>
   envValidationSchema.validate(
     { ...requiredEnv, ...env },
     { allowUnknown: true, abortEarly: false },
